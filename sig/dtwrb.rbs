@@ -1,0 +1,199 @@
+module DTW
+  VERSION: String
+
+  type frame = ::Array[::Numeric]
+  type frames = ::Array[frame]
+  type sequence = ::Array[untyped]
+  type cell = [::Integer, ::Integer]
+
+  interface _Metric
+    def call: (frame, frame) -> ::Float
+  end
+
+  interface _Band
+    def radius: (::Integer, ::Integer) -> ::Integer
+  end
+
+  interface _Estimator
+    def call: (::Array[::Numeric]) -> ::Numeric?
+  end
+
+  type metric = _Metric | ::Symbol
+  type band = _Band | ::Symbol | ::Numeric | nil
+  type estimator = _Estimator | ::Symbol
+
+  class Error < ::StandardError
+  end
+
+  class InvalidSequenceError < Error
+  end
+
+  class DimensionMismatchError < Error
+  end
+
+  class EmptyInputError < Error
+  end
+
+  class UnknownStrategyError < Error
+  end
+
+  def self.align: (sequence, sequence, ?metric: metric, ?band: band) -> Alignment
+  def self.distance: (sequence, sequence, ?metric: metric, ?band: band) -> ::Float
+  def self.medoid: (::Array[untyped], ?metric: metric, ?band: band, ?sample_size: ::Integer) -> sequence
+  def self.barycenter: (::Array[untyped], ?length: ::Integer?, ?metric: metric, ?band: band, **untyped) -> Barycenter
+
+  module Resolver
+    def self.call: (untyped, ::Hash[::Symbol, untyped], ::String) -> untyped
+  end
+
+  module Sequence
+    def self.usable?: (untyped) -> bool
+    def self.scalar?: (untyped) -> bool
+    def self.vectorize: (sequence) -> frames
+    def self.scalarize: (frames) -> ::Array[::Numeric]
+    def self.compact: (untyped) -> ::Array[sequence]
+    def self.dimension_of: (frames) -> ::Integer
+    def self.assert_uniform_dimension!: (::Array[frames]) -> ::Integer
+  end
+
+  class Sample
+    attr_reader sequences: ::Array[frames]
+    attr_reader dimension: ::Integer
+    attr_reader scalar: bool
+
+    def self.of: (::Array[untyped]) -> Sample
+    def self.new: (sequences: ::Array[frames], dimension: ::Integer, scalar: bool) -> Sample
+    def count: () -> ::Integer
+    def scalar?: () -> bool
+    def mean_length: () -> ::Integer
+    def with: (**untyped) -> Sample
+    def to_h: () -> ::Hash[::Symbol, untyped]
+  end
+
+  module Statistics
+    NORMAL_CONSISTENCY_SCALE: ::Float
+    ESTIMATORS: ::Hash[::Symbol, _Estimator]
+
+    def self.median: (::Array[::Numeric]) -> ::Float?
+    def self.mean: (::Array[::Numeric]) -> ::Float?
+    def self.median_absolute_deviation: (::Array[::Numeric]) -> ::Float
+    def self.standard_deviation: (::Array[::Numeric]) -> ::Float
+    def self.resolve: (estimator) -> _Estimator
+  end
+
+  module Metrics
+    REGISTRY: ::Hash[::Symbol, _Metric]
+    DEFAULT: _Metric
+
+    def self.assert_conformable!: (frame, frame) -> void
+    def self.resolve: (metric) -> _Metric
+
+    module Euclidean
+      def self.call: (frame, frame) -> ::Float
+    end
+
+    module Manhattan
+      def self.call: (frame, frame) -> ::Float
+    end
+
+    module Chebyshev
+      def self.call: (frame, frame) -> ::Float
+    end
+
+    module Cosine
+      def self.call: (frame, frame) -> ::Float
+    end
+  end
+
+  module Bands
+    DEFAULT_RATIO: ::Float
+    DEFAULT: SakoeChiba
+
+    def self.resolve: (band) -> _Band
+
+    class SakoeChiba
+      attr_reader ratio: ::Float
+
+      def self.new: (ratio: ::Numeric) -> SakoeChiba
+      def radius: (::Integer, ::Integer) -> ::Integer
+      def with: (**untyped) -> SakoeChiba
+      def to_h: () -> ::Hash[::Symbol, untyped]
+    end
+
+    module Unconstrained
+      def self.radius: (::Integer, ::Integer) -> ::Integer
+    end
+  end
+
+  class Alignment
+    attr_reader path: ::Array[cell]
+    attr_reader cost: ::Float
+
+    UNDEFINED: Alignment
+
+    def self.new: (path: ::Array[cell], cost: ::Float) -> Alignment
+    def steps: () -> ::Integer
+    def distance: () -> ::Float
+    def undefined?: () -> bool
+    def to_a: () -> ::Array[cell]
+    def with: (**untyped) -> Alignment
+    def to_h: () -> ::Hash[::Symbol, untyped]
+  end
+
+  class Aligner
+    attr_reader metric: _Metric
+    attr_reader band: _Band
+
+    def initialize: (?metric: metric, ?band: band) -> void
+    def align: (sequence, sequence) -> Alignment
+    def distance: (sequence, sequence) -> ::Float
+  end
+
+  module Resampler
+    def self.call: (frames, ::Integer) -> frames
+    def self.interpolate: (frame, frame, ::Float) -> frame
+  end
+
+  class Medoid
+    DEFAULT_SAMPLE_SIZE: ::Integer
+
+    attr_reader aligner: Aligner
+    attr_reader sample_size: ::Integer
+
+    def initialize: (?aligner: Aligner, ?sample_size: ::Integer) -> void
+    def call: (::Array[untyped]) -> sequence
+  end
+
+  class Barycenter
+    attr_reader center: ::Array[untyped]
+    attr_reader dispersion: ::Array[untyped]
+    attr_reader count: ::Integer
+
+    def self.new: (center: ::Array[untyped], dispersion: ::Array[untyped], count: ::Integer) -> Barycenter
+    def length: () -> ::Integer
+    def dimension: () -> ::Integer
+    def scalar?: () -> bool
+    def with: (**untyped) -> Barycenter
+    def to_h: () -> ::Hash[::Symbol, untyped]
+  end
+
+  class BarycenterAveraging
+    DEFAULT_ITERATIONS: ::Integer
+    DEFAULT_TOLERANCE: ::Float
+
+    attr_reader aligner: Aligner
+    attr_reader iterations: ::Integer
+    attr_reader tolerance: ::Float
+
+    def initialize: (
+      ?aligner: Aligner,
+      ?aggregator: estimator,
+      ?dispersion: estimator,
+      ?iterations: ::Integer,
+      ?tolerance: ::Numeric,
+      ?sample_size: ::Integer
+    ) -> void
+
+    def call: (::Array[untyped], ?length: ::Integer?) -> Barycenter
+  end
+end

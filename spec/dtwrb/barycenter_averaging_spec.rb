@@ -1,0 +1,232 @@
+# frozen_string_literal: true
+
+RSpec.describe DTW::BarycenterAveraging do
+  subject(:averaging) { described_class.new }
+
+  let(:prototype) { [0.0, 1.0, 2.0, 3.0, 4.0] }
+  let(:warped_copies) do
+    [
+      [0.0, 1.0, 2.0, 3.0, 4.0],
+      [0.0, 0.0, 1.0, 2.0, 3.0, 4.0],
+      [0.0, 1.0, 2.0, 2.0, 3.0, 4.0],
+      [0.0, 1.0, 2.0, 3.0, 4.0, 4.0]
+    ]
+  end
+
+  def constant_sequences(values, length = 4)
+    values.map { |value| Array.new(length) { value.to_f } }
+  end
+
+  describe "#call" do
+    it "returns a prototype of the requested length" do
+      expect(averaging.call(warped_copies, length: 7).length).to(eq(7))
+    end
+
+    it "preserves the frame dimension" do
+      sequences = [[[0.0, 1.0], [2.0, 3.0]], [[0.0, 1.0], [2.0, 3.0], [4.0, 5.0]]]
+
+      expect(averaging.call(sequences, length: 4).dimension).to(eq(2))
+    end
+
+    it "counts the sequences that contributed" do
+      expect(averaging.call(warped_copies, length: 5).count).to(eq(4))
+    end
+
+    it "reproduces the common sequence when all inputs coincide" do
+      sequences = Array.new(3) { prototype.dup }
+
+      expect(averaging.call(sequences, length: 5).center).to(eq(prototype))
+    end
+
+    it "reports zero dispersion when all inputs coincide" do
+      sequences = Array.new(3) { prototype.dup }
+
+      expect(averaging.call(sequences, length: 5).dispersion).to(all(eq(0.0)))
+    end
+
+    it "recovers a prototype from copies warped in time" do
+      center = averaging.call(warped_copies, length: 5).center
+
+      center.each_with_index do |value, index|
+        expect(value).to(be_within(0.75).of(prototype[index]))
+      end
+    end
+
+    it "reports non-negative dispersion" do
+      expect(averaging.call(warped_copies, length: 5).dispersion).to(all(be >= 0.0))
+    end
+
+    it "reports larger dispersion for a more scattered sample" do
+      tight = averaging.call(constant_sequences([9.0, 10.0, 11.0]), length: 4)
+      scattered = averaging.call(constant_sequences([0.0, 10.0, 20.0]), length: 4)
+
+      expect(scattered.dispersion.max).to(be > tight.dispersion.max)
+    end
+  end
+
+  describe "prototype length" do
+    it "defaults to the rounded mean length of the sample" do
+      sequences = [[1.0] * 4, [1.0] * 6, [1.0] * 8]
+
+      expect(averaging.call(sequences).length).to(eq(6))
+    end
+
+    it "honors an explicit length" do
+      expect(averaging.call(warped_copies, length: 3).length).to(eq(3))
+    end
+
+    it "rejects a non-positive length" do
+      expect { averaging.call(warped_copies, length: 0) }.to(raise_error(ArgumentError, /positive/))
+    end
+  end
+
+  describe "sequence representation" do
+    it "returns a scalar prototype for scalar input" do
+      expect(averaging.call(warped_copies, length: 5).center).to(all(be_a(Float)))
+    end
+
+    it "returns vector frames for vector input" do
+      sequences = warped_copies.map { |sequence| sequence.map { |value| [value] } }
+
+      expect(averaging.call(sequences, length: 5).center).to(all(be_a(Array)))
+    end
+
+    it "agrees between scalar and wrapped representations" do
+      wrapped = warped_copies.map { |sequence| sequence.map { |value| [value] } }
+
+      expect(averaging.call(warped_copies, length: 5).center)
+        .to(eq(averaging.call(wrapped, length: 5).center.map(&:first)))
+    end
+  end
+
+  describe "robustness of the aggregator" do
+    let(:contaminated) { constant_sequences([0.0, 0.0, 0.0, 0.0, 0.0, 100.0]) }
+
+    it "ignores a minority outlier under median aggregation" do
+      center = described_class.new(aggregator: :median).call(contaminated, length: 4).center
+
+      expect(center.flatten.max).to(be_within(1e-9).of(0.0))
+    end
+
+    it "is pulled towards a minority outlier under mean aggregation" do
+      center = described_class.new(aggregator: :mean).call(contaminated, length: 4).center
+
+      expect(center.flatten.max).to(be > 10.0)
+    end
+
+    it "accepts the standard deviation as a dispersion estimator" do
+      result = described_class.new(dispersion: :standard_deviation).call(constant_sequences([0.0, 10.0]), length: 4)
+
+      expect(result.dispersion.flatten.max).to(be_within(1e-9).of(Math.sqrt(50.0)))
+    end
+
+    it "rejects an unregistered aggregator" do
+      expect { described_class.new(aggregator: :mode) }.to(raise_error(DTW::UnknownStrategyError))
+    end
+  end
+
+  describe "refinement" do
+    it "returns the resampled medoid when no iteration is requested" do
+      sequences = warped_copies.map { |sequence| sequence.map { |value| [value] } }
+      expected = DTW::Resampler.call(DTW.medoid(sequences), 5)
+
+      expect(described_class.new(iterations: 0).call(sequences, length: 5).center).to(eq(expected))
+    end
+
+    it "stops changing the prototype once converged" do
+      four = described_class.new(iterations: 4).call(warped_copies, length: 5).center
+      twenty = described_class.new(iterations: 20).call(warped_copies, length: 5).center
+
+      expect(twenty).to(eq(four))
+    end
+
+    it "is deterministic across repeated runs" do
+      expect(averaging.call(warped_copies, length: 5)).to(eq(averaging.call(warped_copies, length: 5)))
+    end
+
+    it "rejects a negative iteration count" do
+      expect { described_class.new(iterations: -1) }.to(raise_error(ArgumentError, /non-negative/))
+    end
+
+    it "rejects a negative tolerance" do
+      expect { described_class.new(tolerance: -1.0) }.to(raise_error(ArgumentError, /non-negative/))
+    end
+  end
+
+  describe "degenerate input" do
+    it "ignores nil and empty sequences" do
+      expect(averaging.call([nil, [], *warped_copies], length: 5).count).to(eq(4))
+    end
+
+    it "raises when no sequence is usable" do
+      expect { averaging.call([nil, []]) }.to(raise_error(DTW::EmptyInputError, /at least one/))
+    end
+
+    it "raises when frame dimensions disagree between sequences" do
+      expect { averaging.call([[[1.0, 2.0]], [[1.0, 2.0, 3.0]]]) }
+        .to(raise_error(DTW::DimensionMismatchError))
+    end
+
+    it "averages a single sequence into its own resampling" do
+      expect(averaging.call([prototype], length: 5).center).to(eq(prototype))
+    end
+  end
+
+  describe "multivariate input" do
+    let(:sequences) do
+      [
+        [[0.0, 5.0], [2.0, 5.0], [4.0, 5.0]],
+        [[0.0, 5.0], [3.0, 5.0], [4.0, 5.0]],
+        [[0.0, 5.0], [1.0, 5.0], [4.0, 5.0]]
+      ]
+    end
+
+    it "averages every coordinate independently" do
+      expect(averaging.call(sequences, length: 3).center).to(eq([[0.0, 5.0], [2.0, 5.0], [4.0, 5.0]]))
+    end
+
+    it "reports dispersion only for the coordinate that varies" do
+      dispersion = averaging.call(sequences, length: 3).dispersion
+
+      expect(dispersion.map(&:last)).to(all(eq(0.0)))
+      expect(dispersion[1].first).to(be > 0.0)
+    end
+
+    it "aligns copies warped in time regardless of dimension" do
+      stretched = sequences.map { |frames| [frames.first, *frames] }
+
+      expect(averaging.call(stretched, length: 3).center).to(eq([[0.0, 5.0], [2.0, 5.0], [4.0, 5.0]]))
+    end
+  end
+
+  describe "input safety" do
+    it "does not mutate the given sequences" do
+      sequences = Marshal.load(Marshal.dump(warped_copies))
+      snapshot = Marshal.load(Marshal.dump(sequences))
+
+      averaging.call(sequences, length: 5)
+
+      expect(sequences).to(eq(snapshot))
+    end
+
+    it "does not share frames with the returned prototype" do
+      sequences = [[[1.0, 2.0], [3.0, 4.0]]]
+      center = averaging.call(sequences, length: 2).center
+      center.first[0] = 99.0
+
+      expect(sequences.first.first).to(eq([1.0, 2.0]))
+    end
+  end
+
+  describe "dependency injection" do
+    it "uses the injected aligner" do
+      aligner = DTW::Aligner.new(metric: :manhattan, band: :unconstrained)
+
+      expect(described_class.new(aligner: aligner).aligner).to(be(aligner))
+    end
+
+    it "is immutable once constructed" do
+      expect(averaging).to(be_frozen)
+    end
+  end
+end
