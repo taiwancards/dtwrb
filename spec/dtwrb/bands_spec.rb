@@ -41,6 +41,43 @@ RSpec.describe DTW::Bands do
     end
   end
 
+  describe DTW::Bands::Slanted do
+    it "scales the radius with the longer sequence" do
+      expect(described_class.new(ratio: 0.25).radius(100, 100)).to(eq(25))
+    end
+
+    it "keeps constraining when the lengths differ widely" do
+      expect(described_class.new(ratio: 0.25).radius(40, 140)).to(eq(35))
+    end
+
+    it "stays far below the Sakoe-Chiba radius on such a pair" do
+      slanted = described_class.new(ratio: 0.25).radius(40, 140)
+      literal = DTW::Bands::SakoeChiba.new(ratio: 0.25).radius(40, 140)
+
+      expect(slanted).to(be < literal)
+    end
+
+    it "widens only as far as consecutive rows need to overlap" do
+      expect(described_class.new(ratio: 0.0).radius(40, 140)).to(eq(2))
+    end
+
+    it "follows the diagonal of the rectangle" do
+      band = described_class.new(ratio: 0.0)
+
+      expect(band.bounds(20, 40, 140)).to(eq([67, 70]))
+    end
+
+    it "starts at the first column and ends at the last" do
+      band = described_class.new(ratio: 0.0)
+
+      expect([band.bounds(1, 40, 140).first, band.bounds(40, 40, 140).last]).to(eq([-1, 142]))
+    end
+
+    it "rejects a negative ratio" do
+      expect { described_class.new(ratio: -0.1) }.to(raise_error(ArgumentError, /non-negative/))
+    end
+  end
+
   describe DTW::Bands::Unconstrained do
     it "spans the whole cost grid" do
       expect(described_class.radius(12, 30)).to(eq(30))
@@ -62,6 +99,10 @@ RSpec.describe DTW::Bands do
 
     it "maps :sakoe_chiba to the default band" do
       expect(described_class.resolve(:sakoe_chiba)).to(eq(described_class::DEFAULT))
+    end
+
+    it "maps :slanted to the slanted band" do
+      expect(described_class.resolve(:slanted)).to(eq(described_class::SLANTED))
     end
 
     it "returns any object that responds to radius" do

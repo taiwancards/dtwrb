@@ -111,12 +111,12 @@ DTW.medoid(observations)
 
 Any object that responds to `#call(frame_a, frame_b) -> Float` is accepted.
 
-| Name | Definition | Notes |
-| --- | --- | --- |
-| `:euclidean` | L² | default |
-| `:manhattan` | L¹ | less sensitive to one deviant coordinate |
-| `:chebyshev` | L∞ | worst-coordinate deviation |
-| `:cosine` | 1 − cos θ, range [0, 2] | scale-invariant; compares direction only |
+| Name         | Definition              | Notes                                    |
+| ------------ | ----------------------- | ---------------------------------------- |
+| `:euclidean` | L²                      | default                                  |
+| `:manhattan` | L¹                      | less sensitive to one deviant coordinate |
+| `:chebyshev` | L∞                      | worst-coordinate deviation               |
+| `:cosine`    | 1 − cos θ, range [0, 2] | scale-invariant; compares direction only |
 
 ```ruby
 DTW.distance(a, b, metric: :manhattan)
@@ -132,17 +132,36 @@ which bounds the admissible warping and reduces the cost matrix to a diagonal st
 r = max( ⌈ratio · max(n, m)⌉, |n − m| + 1 )
 ```
 
-The second term guarantees that at least one path stays feasible, including for sequences of very
-unequal length.
+The second term guarantees that at least one path stays feasible. It also means that the band
+stops constraining once the lengths diverge: at `n = 40, m = 140` the radius is at least 101
+whatever ratio is asked for, because the strip must reach the far corner from the main diagonal.
 
-| Value | Meaning |
-| --- | --- |
-| `0.25` | default ratio |
-| any `Numeric` | Sakoe–Chiba band with that ratio |
-| `:unconstrained` | full cost matrix |
-| custom | any object that responds to `#radius(n, m) -> Integer` |
+The slanted band removes that limitation by following the diagonal of the rectangle rather than
+the main diagonal, so the radius keeps its meaning at any length ratio:
+
+```text
+centre(i) = 1 + (i − 1) · (m − 1) / (n − 1),   |j − centre(i)| ≤ r
+r         = max( ⌈ratio · max(n, m)⌉, ⌈½ · (m − 1) / (n − 1)⌉, 1 )
+```
+
+The second term is half a step of the diagonal, below which consecutive rows no longer overlap
+and no path exists. On the same `40 × 140` pair a ratio of `0.25` gives `r = 35` instead of `101`.
+
+| Value            | Meaning                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| `0.25`           | default ratio                                                                                               |
+| any `Numeric`    | Sakoe–Chiba band with that ratio                                                                            |
+| `:sakoe_chiba`   | Sakoe–Chiba band at the default ratio                                                                       |
+| `:slanted`       | slanted band at the default ratio                                                                           |
+| `:unconstrained` | full cost matrix                                                                                            |
+| custom           | any object that responds to `#radius(n, m) -> Integer`, optionally `#bounds(i, n, m) -> [Integer, Integer]` |
 
 Narrowing the band can only raise the accumulated cost, never lower it.
+
+```ruby
+DTW::Bands::SakoeChiba.new(ratio: 0.25).radius(40, 140)                      # => 101
+DTW::Bands::Slanted.new(ratio: 0.25).radius(40, 140)                         # => 35
+```
 
 ## Statistics and resampling
 
@@ -180,12 +199,12 @@ prototyping problem.
 
 ## Complexity
 
-| Operation | Time | Memory |
-| --- | --- | --- |
-| Unconstrained alignment | O(n·m·D) | O(n·m) |
-| Banded alignment | O(r·max(n, m)·D) | O(n·m) |
-| Medoid over k sequences | O(min(k, s)²) alignments | O(min(k, s)) |
-| Barycenter, I iterations | O((I + 1)·k·n·m·D) | O(n·m + L·D·k) |
+| Operation                | Time                     | Memory         |
+| ------------------------ | ------------------------ | -------------- |
+| Unconstrained alignment  | O(n·m·D)                 | O(n·m)         |
+| Banded alignment         | O(r·max(n, m)·D)         | O(n·m)         |
+| Medoid over k sequences  | O(min(k, s)²) alignments | O(min(k, s))   |
+| Barycenter, I iterations | O((I + 1)·k·n·m·D)       | O(n·m + L·D·k) |
 
 `n` and `m` are sequence lengths, `D` the frame dimension, `r` the band radius, `s` the medoid
 sample size, `L` the prototype length.

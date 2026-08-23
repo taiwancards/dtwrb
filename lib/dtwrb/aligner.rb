@@ -29,7 +29,7 @@ module DTW
     def accumulate(frames_a, frames_b)
       rows = frames_a.length
       columns = frames_b.length
-      radius = @band.radius(rows, columns)
+      limits = window(rows, columns)
       grid = Array.new(rows + 1) { Array.new(columns + 1, Float::INFINITY) }
       grid[0][0] = 0.0
 
@@ -38,8 +38,9 @@ module DTW
         frame = frames_a[row_index - 1]
         row = grid[row_index]
         previous_row = grid[row_index - 1]
-        column_index = [1, row_index - radius].max
-        last_column = [columns, row_index + radius].min
+        first, last = limits[row_index]
+        column_index = first
+        last_column = last
 
         while column_index <= last_column
           best = previous_row[column_index]
@@ -55,6 +56,18 @@ module DTW
       end
 
       grid
+    end
+
+    def window(rows, columns)
+      if @band.respond_to?(:bounds)
+        Array.new(rows + 1) do |row|
+          first, last = @band.bounds(row, rows, columns)
+          [[1, first].max, [columns, last].min]
+        end
+      else
+        radius = @band.radius(rows, columns)
+        Array.new(rows + 1) { |row| [[1, row - radius].max, [columns, row + radius].min] }
+      end
     end
 
     def backtrack(grid, rows, columns)

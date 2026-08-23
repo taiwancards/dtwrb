@@ -108,6 +108,7 @@ module DTW
   module Bands
     DEFAULT_RATIO: ::Float
     DEFAULT: SakoeChiba
+    SLANTED: Slanted
 
     def self.resolve: (band) -> _Band
 
@@ -116,12 +117,25 @@ module DTW
 
       def self.new: (ratio: ::Numeric) -> SakoeChiba
       def radius: (::Integer, ::Integer) -> ::Integer
+      def bounds: (::Integer, ::Integer, ::Integer) -> [::Integer, ::Integer]
       def with: (**untyped) -> SakoeChiba
+      def to_h: () -> ::Hash[::Symbol, untyped]
+    end
+
+    class Slanted
+      attr_reader ratio: ::Float
+
+      def self.new: (ratio: ::Numeric) -> Slanted
+      def radius: (::Integer, ::Integer) -> ::Integer
+      def bounds: (::Integer, ::Integer, ::Integer) -> [::Integer, ::Integer]
+      def reachable: (::Integer, ::Integer) -> ::Integer
+      def with: (**untyped) -> Slanted
       def to_h: () -> ::Hash[::Symbol, untyped]
     end
 
     module Unconstrained
       def self.radius: (::Integer, ::Integer) -> ::Integer
+      def self.bounds: (::Integer, ::Integer, ::Integer) -> [::Integer, ::Integer]
     end
   end
 
