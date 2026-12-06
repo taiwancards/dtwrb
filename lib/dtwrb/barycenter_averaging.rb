@@ -13,7 +13,7 @@ module DTW
     def initialize(
       aligner: Aligner.new,
       aggregator: :median,
-      dispersion: :median_absolute_deviation,
+      dispersion: :robust_sigma,
       iterations: DEFAULT_ITERATIONS,
       tolerance: DEFAULT_TOLERANCE,
       sample_size: Medoid::DEFAULT_SAMPLE_SIZE

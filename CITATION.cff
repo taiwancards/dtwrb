@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+title: "dtwrb: dynamic time warping and DTW barycenter averaging in pure Ruby"
+message: "If you use this software, please cite it."
+type: software
+authors:
+  - family-names: Patin
+    given-names: Den
+    alias: 丁丹旭
+    email: hi@dpat.in
+    orcid: "https://orcid.org/0009-0009-6496-382X"
+    affiliation: Independent researcher
+    city: Taipei
+    country: TW
+repository-code: "https://github.com/taiwancards/dtwrb"
+repository-artifact: "https://rubygems.org/gems/dtwrb"
+abstract: >-
+  Dynamic time warping alignment of scalar and multivariate numeric sequences under Sakoe-Chiba,
+  slanted or custom band constraints, with Euclidean, Manhattan, Chebyshev and cosine local
+  distances. DTW barycenter averaging with median or mean aggregation, approximate medoid
+  selection, linear resampling and robust dispersion estimation, in pure Ruby without runtime
+  dependencies.
+keywords:
+  - dynamic time warping
+  - DTW barycenter averaging
+  - time series alignment
+  - robust statistics
+  - Ruby
+license: MIT
+version: 1.2.0
+date-released: "2026-12-06"

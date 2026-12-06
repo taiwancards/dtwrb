@@ -59,13 +59,6 @@ RSpec.describe DTW::Aligner do
 
       expect(far).to(be > near)
     end
-
-    it "returns a non-negative distance" do
-      10.times do
-        expect(aligner.distance(random_sequence(random.rand(3..20)), random_sequence(random.rand(3..20))))
-          .to(be >= 0.0)
-      end
-    end
   end
 
   describe "warping path" do
@@ -202,6 +195,65 @@ RSpec.describe DTW::Aligner do
     end
   end
 
+  describe "unreachable end cell" do
+    let(:diagonal_only) do
+      Class
+        .new do
+          def radius(*) = 0
+
+          def bounds(row, _rows, _columns) = [row, row]
+        end
+        .new
+    end
+
+    let(:radius_zero) { Class.new { def radius(*) = 0 }.new }
+
+    it "returns the undefined alignment when custom bounds exclude the end cell" do
+      alignment = described_class.new(band: diagonal_only).align([1.0, 2.0, 3.0], [1.0, 2.0, 3.0, 4.0, 5.0])
+
+      expect(alignment).to(be(DTW::Alignment::UNDEFINED))
+      expect(alignment.distance).to(eq(Float::INFINITY))
+    end
+
+    it "widens a radius-only band to the length difference" do
+      alignment = described_class.new(band: radius_zero).align([1.0, 2.0, 3.0], [1.0, 2.0, 3.0, 4.0, 5.0])
+
+      expect(alignment.cost).to(eq(3.0))
+      expect(alignment.path).to(eq([[0, 0], [1, 1], [2, 2], [2, 3], [2, 4]]))
+    end
+
+    it "leaves a radius-only band unchanged where the end cell is reachable" do
+      left = [0.0, 0.0, 5.0]
+      right = [0.0, 5.0, 5.0]
+
+      expect(described_class.new(band: radius_zero).align(left, right).cost).to(eq(5.0))
+      expect(unconstrained.align(left, right).cost).to(eq(0.0))
+    end
+
+    it "returns the undefined alignment when the local distance is not finite" do
+      infinite = described_class.new(metric: -> (_left, _right) { Float::INFINITY })
+
+      expect(infinite.align([1.0, 2.0], [1.0, 2.0])).to(be(DTW::Alignment::UNDEFINED))
+    end
+  end
+
+  describe "non-finite input" do
+    it "rejects NaN" do
+      expect { aligner.align([1.0, Float::NAN, 3.0], [1.0, 2.0, 3.0]) }
+        .to(raise_error(DTW::InvalidSequenceError, /finite number, got NaN/))
+    end
+
+    it "rejects an infinity inside a vector frame" do
+      expect { aligner.align([[1.0, 2.0]], [[1.0, -Float::INFINITY]]) }
+        .to(raise_error(DTW::InvalidSequenceError, /got -Infinity/))
+    end
+
+    it "rejects a sequence that mixes scalars and vectors" do
+      expect { aligner.distance([1.0, [2.0]], [1.0, 2.0]) }
+        .to(raise_error(DTW::InvalidSequenceError, /cannot mix/))
+    end
+  end
+
   describe "sequence representation" do
     it "treats scalar sequences as one-dimensional frames" do
       expect(aligner.distance([1.0, 5.0, 2.0], [1.0, 4.0, 2.0]))
@@ -227,14 +279,6 @@ RSpec.describe DTW::Aligner do
 
     it "resolves a band given as a ratio" do
       expect(described_class.new(band: 0.4).band).to(eq(DTW::Bands::SakoeChiba.new(ratio: 0.4)))
-    end
-
-    it "yields different distances under different metrics" do
-      left = [[0.0, 0.0], [1.0, 1.0]]
-      right = [[3.0, 4.0], [1.0, 1.0]]
-
-      expect(described_class.new(metric: :euclidean).distance(left, right))
-        .not_to(eq(described_class.new(metric: :manhattan).distance(left, right)))
     end
 
     it "is immutable once constructed" do

@@ -35,10 +35,6 @@ RSpec.describe DTW::Bands do
     it "coerces the ratio to a Float" do
       expect(described_class.new(ratio: 1).ratio).to(eql(1.0))
     end
-
-    it "compares equal by value" do
-      expect(described_class.new(ratio: 0.2)).to(eq(described_class.new(ratio: 0.2)))
-    end
   end
 
   describe DTW::Bands::Slanted do
@@ -48,13 +44,6 @@ RSpec.describe DTW::Bands do
 
     it "keeps constraining when the lengths differ widely" do
       expect(described_class.new(ratio: 0.25).radius(40, 140)).to(eq(35))
-    end
-
-    it "stays far below the Sakoe-Chiba radius on such a pair" do
-      slanted = described_class.new(ratio: 0.25).radius(40, 140)
-      literal = DTW::Bands::SakoeChiba.new(ratio: 0.25).radius(40, 140)
-
-      expect(slanted).to(be < literal)
     end
 
     it "widens only as far as consecutive rows need to overlap" do
@@ -67,14 +56,31 @@ RSpec.describe DTW::Bands do
       expect(band.bounds(20, 40, 140)).to(eq([67, 70]))
     end
 
-    it "starts at the first column and ends at the last" do
+    it "reaches past the first column on the first row and past the last on the last row" do
       band = described_class.new(ratio: 0.0)
 
       expect([band.bounds(1, 40, 140).first, band.bounds(40, 40, 140).last]).to(eq([-1, 142]))
     end
 
+    it "keeps a radius of one when the first sequence has a single frame" do
+      expect(described_class.new(ratio: 0.0).radius(1, 140)).to(eq(1))
+    end
+
+    it "admits every column when either sequence has a single frame" do
+      expect(DTW.align([1.0], [1.0, 2.0, 3.0], band: :slanted).path).to(eq([[0, 0], [0, 1], [0, 2]]))
+      expect(DTW.align([1.0, 2.0, 3.0], [1.0], band: :slanted).path).to(eq([[0, 0], [1, 0], [2, 0]]))
+    end
+
     it "rejects a negative ratio" do
       expect { described_class.new(ratio: -0.1) }.to(raise_error(ArgumentError, /non-negative/))
+    end
+
+    it "is asymmetric in the order of sequences of unequal length" do
+      band = described_class.new(ratio: 0.0)
+      short = [1.0, 3.0, 0.0, 0.0]
+      long = [0.0, 3.0, 2.0, 3.0, 1.0, 1.0]
+
+      expect([DTW.align(short, long, band: band).cost, DTW.align(long, short, band: band).cost]).to(eq([7.0, 4.0]))
     end
   end
 

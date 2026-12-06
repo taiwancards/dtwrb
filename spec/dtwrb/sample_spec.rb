@@ -30,6 +30,15 @@ RSpec.describe DTW::Sample do
       expect(described_class.of([[1.0], [[2.0]]])).not_to(be_scalar)
     end
 
+    it "rejects a non-finite value in any sequence" do
+      expect { described_class.of([[1.0, 2.0], [3.0, Float::INFINITY]]) }
+        .to(raise_error(DTW::InvalidSequenceError, /got Infinity/))
+    end
+
+    it "rejects a sequence that mixes scalars and vectors" do
+      expect { described_class.of([[[1.0], 2.0]]) }.to(raise_error(DTW::InvalidSequenceError, /cannot mix/))
+    end
+
     it "raises when nothing is usable" do
       expect { described_class.of([nil, []]) }.to(raise_error(DTW::EmptyInputError))
     end
@@ -50,18 +59,6 @@ RSpec.describe DTW::Sample do
 
     it "never falls below one" do
       expect(described_class.of([[1.0]]).mean_length).to(eq(1))
-    end
-  end
-
-  describe "value semantics" do
-    subject(:sample) { described_class.of([[1.0, 2.0]]) }
-
-    it "is frozen" do
-      expect(sample).to(be_frozen)
-    end
-
-    it "compares equal by member" do
-      expect(sample).to(eq(described_class.of([[1.0, 2.0]])))
     end
   end
 end

@@ -40,6 +40,60 @@ RSpec.describe DTW::Sequence do
       expect(described_class.vectorize(frames)).to(be(frames))
     end
 
+    it "rejects NaN in a scalar sequence" do
+      expect { described_class.vectorize([1.0, Float::NAN]) }
+        .to(raise_error(DTW::InvalidSequenceError, /finite number, got NaN/))
+    end
+
+    it "rejects an infinity in a scalar sequence" do
+      expect { described_class.vectorize([1, Float::INFINITY]) }
+        .to(raise_error(DTW::InvalidSequenceError, /got Infinity/))
+    end
+
+    it "rejects NaN in a vector frame" do
+      expect { described_class.vectorize([[1.0, 2.0], [Float::NAN, 4.0]]) }
+        .to(raise_error(DTW::InvalidSequenceError, /got NaN/))
+    end
+
+    it "rejects opposite infinities in one vector frame" do
+      expect { described_class.vectorize([[Float::INFINITY, -Float::INFINITY]]) }
+        .to(raise_error(DTW::InvalidSequenceError, /got Infinity/))
+    end
+
+    it "rejects a non-numeric value in a vector frame" do
+      expect { described_class.vectorize([[1.0, "2.0"]]) }
+        .to(raise_error(DTW::InvalidSequenceError, /got "2.0"/))
+    end
+
+    it "rejects a complex number" do
+      expect { described_class.vectorize([Complex(3, 4)]) }
+        .to(raise_error(DTW::InvalidSequenceError, /finite number, got \(3\+4i\)/))
+    end
+
+    it "rejects nil in a scalar sequence" do
+      expect { described_class.vectorize([1.0, nil]) }.to(raise_error(DTW::InvalidSequenceError, /got nil/))
+    end
+
+    it "rejects a vector frame inside a scalar sequence" do
+      expect { described_class.vectorize([1.0, [2.0]]) }.to(raise_error(DTW::InvalidSequenceError, /cannot mix/))
+    end
+
+    it "rejects a scalar inside a vector sequence" do
+      expect { described_class.vectorize([[1.0], 2.0]) }.to(raise_error(DTW::InvalidSequenceError, /cannot mix/))
+    end
+
+    it "accepts finite frames whose sum overflows" do
+      frames = [[Float::MAX, Float::MAX]]
+
+      expect(described_class.vectorize(frames)).to(be(frames))
+    end
+
+    it "accepts integer frames" do
+      frames = [[1, 2], [3, 4]]
+
+      expect(described_class.vectorize(frames)).to(be(frames))
+    end
+
     it "raises for a non-array argument" do
       expect { described_class.vectorize("sequence") }
         .to(raise_error(DTW::InvalidSequenceError, /got String/))

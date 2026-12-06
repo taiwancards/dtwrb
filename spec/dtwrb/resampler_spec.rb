@@ -51,6 +51,18 @@ RSpec.describe DTW::Resampler do
       expect(described_class.call([[1], [3]], 2)).to(eq([[1.0], [3.0]]))
     end
 
+    it "resamples a scalar sequence into a scalar sequence" do
+      expect(described_class.call([0.0, 10.0, 20.0, 40.0], 7)).to(eq([0.0, 5.0, 10.0, 15.0, 20.0, 30.0, 40.0]))
+    end
+
+    it "replicates a single scalar as Float" do
+      expect(described_class.call([2], 3)).to(eq([2.0, 2.0, 2.0]))
+    end
+
+    it "rejects a non-finite scalar" do
+      expect { described_class.call([0.0, Float::NAN], 3) }.to(raise_error(DTW::InvalidSequenceError))
+    end
+
     it "rejects a non-positive length" do
       expect { described_class.call([[1.0]], 0) }.to(raise_error(ArgumentError, /positive/))
     end

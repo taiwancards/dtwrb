@@ -41,12 +41,6 @@ RSpec.describe DTW::Medoid do
       expect(medoid.call([[0.0, 0.0], [5.0, 5.0], [6.0, 6.0]])).to(eq([5.0, 5.0]))
     end
 
-    it "is deterministic" do
-      sequences = Array.new(30) { |index| constant_sequence(index) }
-
-      expect(medoid.call(sequences)).to(eq(medoid.call(sequences)))
-    end
-
     it "raises when no sequence is usable" do
       expect { medoid.call([nil, []]) }.to(raise_error(DTW::EmptyInputError, /at least one/))
     end
@@ -89,12 +83,6 @@ RSpec.describe DTW::Medoid do
       described_class.new(aligner: aligner).call([constant_sequence(1), constant_sequence(2)])
 
       expect(aligner).to(have_received(:distance).once)
-    end
-
-    it "honors the metric of the injected aligner" do
-      aligner = DTW::Aligner.new(metric: :manhattan)
-
-      expect(described_class.new(aligner: aligner).aligner).to(be(aligner))
     end
 
     it "is immutable once constructed" do

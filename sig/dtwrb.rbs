@@ -54,6 +54,8 @@ module DTW
     def self.compact: (untyped) -> ::Array[sequence]
     def self.dimension_of: (frames) -> ::Integer
     def self.assert_uniform_dimension!: (::Array[frames]) -> ::Integer
+    def self.assert_frame!: (untyped) -> void
+    def self.assert_finite!: (untyped) -> void
   end
 
   class Sample
@@ -76,6 +78,13 @@ module DTW
 
     def self.median: (::Array[::Numeric]) -> ::Float?
     def self.mean: (::Array[::Numeric]) -> ::Float?
+
+    # Robust estimate of the standard deviation: 1.4826 * median(|x - median(x)|).
+    # The raw median absolute deviation is robust_sigma / 1.4826.
+    def self.robust_sigma: (::Array[::Numeric]) -> ::Float
+
+    # Deprecated alias of robust_sigma; returns the same scaled value, not the raw MAD.
+    %a{deprecated: Use DTW::Statistics.robust_sigma}
     def self.median_absolute_deviation: (::Array[::Numeric]) -> ::Float
     def self.standard_deviation: (::Array[::Numeric]) -> ::Float
     def self.resolve: (estimator) -> _Estimator
@@ -165,6 +174,7 @@ module DTW
 
   module Resampler
     def self.call: (frames, ::Integer) -> frames
+                 | (::Array[::Numeric], ::Integer) -> ::Array[::Float]
     def self.interpolate: (frame, frame, ::Float) -> frame
   end
 

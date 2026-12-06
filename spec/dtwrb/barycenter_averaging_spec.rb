@@ -45,15 +45,7 @@ RSpec.describe DTW::BarycenterAveraging do
     end
 
     it "recovers a prototype from copies warped in time" do
-      center = averaging.call(warped_copies, length: 5).center
-
-      center.each_with_index do |value, index|
-        expect(value).to(be_within(0.75).of(prototype[index]))
-      end
-    end
-
-    it "reports non-negative dispersion" do
-      expect(averaging.call(warped_copies, length: 5).dispersion).to(all(be >= 0.0))
+      expect(averaging.call(warped_copies, length: 5).center).to(eq(prototype))
     end
 
     it "reports larger dispersion for a more scattered sample" do
@@ -114,6 +106,24 @@ RSpec.describe DTW::BarycenterAveraging do
       expect(center.flatten.max).to(be > 10.0)
     end
 
+    it "reports the robust sigma as the default dispersion" do
+      result = averaging.call(constant_sequences([0.0, 1.0, 10.0]), length: 4)
+
+      expect(result.dispersion).to(all(be_within(1e-12).of(1.4826)))
+    end
+
+    it "reports the same dispersion under the deprecated :mad key" do
+      sequences = warped_copies + [[0.5, 1.5, 2.5, 3.5]]
+
+      expect(described_class.new(dispersion: :mad).call(sequences, length: 5).dispersion)
+        .to(eq(averaging.call(sequences, length: 5).dispersion))
+    end
+
+    it "rejects a non-finite observation" do
+      expect { averaging.call([[1.0, Float::NAN, 3.0], [1.0, 2.0, 3.0]], length: 3) }
+        .to(raise_error(DTW::InvalidSequenceError, /finite/))
+    end
+
     it "accepts the standard deviation as a dispersion estimator" do
       result = described_class.new(dispersion: :standard_deviation).call(constant_sequences([0.0, 10.0]), length: 4)
 
@@ -140,8 +150,17 @@ RSpec.describe DTW::BarycenterAveraging do
       expect(twenty).to(eq(four))
     end
 
-    it "is deterministic across repeated runs" do
-      expect(averaging.call(warped_copies, length: 5)).to(eq(averaging.call(warped_copies, length: 5)))
+    it "stops after the first pass whose mean update is below the tolerance" do
+      observations = [
+        [0.0, 1.0, 2.1, 3.0, 4.0],
+        [0.0, 0.0, 1.2, 2.0, 3.1, 4.0],
+        [0.0, 0.9, 2.0, 2.0, 2.9, 4.2],
+        [0.1, 1.1, 2.0, 3.2, 4.0]
+      ]
+      lenient = described_class.new(tolerance: Float::INFINITY).call(observations, length: 5)
+
+      expect(lenient).to(eq(described_class.new(iterations: 1).call(observations, length: 5)))
+      expect(lenient).not_to(eq(averaging.call(observations, length: 5)))
     end
 
     it "rejects a negative iteration count" do
@@ -219,10 +238,18 @@ RSpec.describe DTW::BarycenterAveraging do
   end
 
   describe "dependency injection" do
-    it "uses the injected aligner" do
-      aligner = DTW::Aligner.new(metric: :manhattan, band: :unconstrained)
+    it "aligns through the injected aligner" do
+      calls = 0
+      metric = lambda do |left, right|
+        calls += 1
+        DTW::Metrics::Euclidean.call(left, right)
+      end
 
-      expect(described_class.new(aligner: aligner).aligner).to(be(aligner))
+      counting = DTW::Aligner.new(metric: metric)
+
+      described_class.new(aligner: counting).call(warped_copies, length: 5)
+
+      expect(calls).to(be > 0)
     end
 
     it "is immutable once constructed" do

@@ -39,8 +39,8 @@ module DTW
         return [1, columns] if rows < 2 || columns < 2
 
         width = radius(rows, columns)
-        centre = 1.0 + ((row - 1) * (columns - 1).fdiv(rows - 1))
-        [(centre - width).ceil, (centre + width).floor]
+        center = 1.0 + ((row - 1) * (columns - 1).fdiv(rows - 1))
+        [(center - width).ceil, (center + width).floor]
       end
 
       # Half a step of the diagonal, below which consecutive rows no longer overlap.
@@ -57,7 +57,7 @@ module DTW
       def self.bounds(_row, _rows, columns) = [1, columns]
     end
 
-    # Admits warping of up to a quarter of the longer sequence, the usual setting for speech.
+    # Admits warping of up to a quarter of the longer sequence.
     DEFAULT_RATIO = 0.25
 
     DEFAULT = SakoeChiba.new(ratio: DEFAULT_RATIO)

@@ -41,43 +41,92 @@ RSpec.describe DTW::Statistics do
     end
   end
 
-  describe ".median_absolute_deviation" do
-    it "scales the median deviation for consistency with the normal distribution" do
-      expect(described_class.median_absolute_deviation([1.0, 2.0, 3.0, 4.0, 100.0]))
-        .to(be_within(1e-12).of(described_class::NORMAL_CONSISTENCY_SCALE))
+  describe ".robust_sigma" do
+    it "returns 1.4826 times the median absolute deviation" do
+      expect(described_class.robust_sigma([2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0])).to(be_within(1e-12).of(0.7413))
+    end
+
+    it "yields the raw median absolute deviation when divided by 1.4826" do
+      expect(described_class.robust_sigma([1.0, 2.0, 3.0, 4.0, 100.0]) / 1.4826).to(be_within(1e-12).of(1.0))
+    end
+
+    it "returns zero for fewer than two values" do
+      expect([described_class.robust_sigma([]), described_class.robust_sigma([3.0])]).to(eq([0.0, 0.0]))
     end
 
     it "vanishes for a constant sample" do
-      expect(described_class.median_absolute_deviation([7.0, 7.0, 7.0, 7.0])).to(eq(0.0))
-    end
-
-    it "returns zero for a sample of one" do
-      expect(described_class.median_absolute_deviation([3.0])).to(eq(0.0))
-    end
-
-    it "returns zero for an empty sample" do
-      expect(described_class.median_absolute_deviation([])).to(eq(0.0))
+      expect(described_class.robust_sigma([7.0, 7.0, 7.0, 7.0])).to(eq(0.0))
     end
 
     it "is invariant under translation" do
       sample = [1.0, 4.0, 6.0, 9.0]
       shifted = sample.map { |value| value + 1000.0 }
-      expect(described_class.median_absolute_deviation(shifted))
-        .to(be_within(1e-9).of(described_class.median_absolute_deviation(sample)))
+
+      expect(described_class.robust_sigma(shifted)).to(be_within(1e-9).of(described_class.robust_sigma(sample)))
     end
 
     it "scales linearly with the sample" do
       sample = [1.0, 4.0, 6.0, 9.0]
       scaled = sample.map { |value| value * 3.0 }
-      expect(described_class.median_absolute_deviation(scaled))
-        .to(be_within(1e-9).of(3.0 * described_class.median_absolute_deviation(sample)))
+
+      expect(described_class.robust_sigma(scaled)).to(be_within(1e-9).of(3.0 * described_class.robust_sigma(sample)))
     end
 
     it "ignores a minority of gross outliers" do
       clean = [10.0, 11.0, 12.0, 13.0, 14.0]
-      contaminated = clean + [1.0e6]
-      expect(described_class.median_absolute_deviation(contaminated))
-        .to(be_within(1.0).of(described_class.median_absolute_deviation(clean)))
+
+      expect(described_class.robust_sigma(clean + [1.0e6])).to(be_within(1.0).of(described_class.robust_sigma(clean)))
+    end
+  end
+
+  describe ".median_absolute_deviation, deprecated" do
+    around do |example|
+      enabled = Warning[:deprecated]
+      example.run
+    ensure
+      Warning[:deprecated] = enabled
+    end
+
+    it "returns exactly the value of robust_sigma" do
+      Warning[:deprecated] = false
+      random = Random.new(20261206)
+
+      50.times do
+        sample = Array.new(random.rand(0..20)) { random.rand(-50.0..50.0) }
+        expect(described_class.median_absolute_deviation(sample)).to(eql(described_class.robust_sigma(sample)))
+      end
+    end
+
+    it "warns when deprecation warnings are enabled" do
+      Warning[:deprecated] = true
+
+      expect { described_class.median_absolute_deviation([1.0, 2.0]) }
+        .to(output(/median_absolute_deviation is deprecated.*robust_sigma \/ 1\.4826/).to_stderr)
+    end
+
+    it "stays silent when deprecation warnings are disabled" do
+      Warning[:deprecated] = false
+
+      expect { described_class.median_absolute_deviation([1.0, 2.0]) }.not_to(output.to_stderr)
+    end
+
+    it "warns about the :mad and :median_absolute_deviation keys" do
+      Warning[:deprecated] = true
+
+      expect { described_class.resolve(:mad) }.to(output(/:mad is deprecated, use :robust_sigma/).to_stderr)
+      expect { described_class.resolve(:median_absolute_deviation) }.to(output(/use :robust_sigma/).to_stderr)
+    end
+
+    it "does not warn about :robust_sigma" do
+      Warning[:deprecated] = true
+
+      expect { described_class.resolve(:robust_sigma) }.not_to(output.to_stderr)
+    end
+
+    it "does not warn when the barycenter uses its default dispersion" do
+      Warning[:deprecated] = true
+
+      expect { DTW.barycenter([[1.0, 2.0, 3.0], [1.0, 2.5, 3.0]], length: 3) }.not_to(output.to_stderr)
     end
   end
 
@@ -101,8 +150,13 @@ RSpec.describe DTW::Statistics do
       expect(described_class.resolve(:mean).call([1.0, 3.0])).to(eq(2.0))
     end
 
-    it "accepts mad as an alias of the median absolute deviation" do
-      expect(described_class.resolve(:mad)).to(eq(described_class.resolve(:median_absolute_deviation)))
+    it "maps :robust_sigma to the scaled median absolute deviation" do
+      expect(described_class.resolve(:robust_sigma).call([1.0, 2.0, 3.0, 4.0, 100.0])).to(be_within(1e-12).of(1.4826))
+    end
+
+    it "keeps :mad and :median_absolute_deviation on the same value as :robust_sigma" do
+      expect([described_class.resolve(:mad), described_class.resolve(:median_absolute_deviation)])
+        .to(all(eq(described_class.resolve(:robust_sigma))))
     end
 
     it "returns any object that responds to call" do

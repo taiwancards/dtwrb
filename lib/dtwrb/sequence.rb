@@ -11,7 +11,31 @@ module DTW
     def vectorize(sequence)
       raise InvalidSequenceError, "expected an Array of frames, got #{sequence.class}" unless sequence.is_a?(Array)
 
-      scalar?(sequence) ? sequence.map { |value| [value] } : sequence
+      if scalar?(sequence)
+        sequence.map do |value|
+          assert_finite!(value) unless value.is_a?(Float) && value.finite?
+          [value]
+        end
+      else
+        # A NaN or an infinity makes the sum non-finite; overflow and TypeError fall back to the exact check.
+        sequence.each { |frame| assert_frame!(frame) unless frame.is_a?(Array) && frame.sum(0.0).finite? }
+      end
+
+    rescue TypeError
+      sequence.each { |frame| assert_frame!(frame) }
+    end
+
+    def assert_frame!(frame)
+      raise InvalidSequenceError, "cannot mix scalar values and vector frames in one sequence" unless frame.is_a?(Array)
+
+      frame.each { |value| assert_finite!(value) }
+    end
+
+    def assert_finite!(value)
+      raise InvalidSequenceError, "cannot mix scalar values and vector frames in one sequence" if value.is_a?(Array)
+      return if value.is_a?(Numeric) && value.real? && value.finite?
+
+      raise InvalidSequenceError, "expected a finite number, got #{value.inspect}"
     end
 
     def scalarize(frames) = frames.map(&:first)

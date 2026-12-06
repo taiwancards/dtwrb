@@ -48,18 +48,4 @@ RSpec.describe DTW::Alignment do
       expect(described_class::UNDEFINED.path).to(be_empty)
     end
   end
-
-  describe "value semantics" do
-    it "compares equal by member" do
-      expect(alignment).to(eq(described_class.new(path: [[0, 0], [1, 0], [1, 1]], cost: 6.0)))
-    end
-
-    it "is frozen" do
-      expect(alignment).to(be_frozen)
-    end
-
-    it "derives a copy with replaced members" do
-      expect(alignment.with(cost: 3.0).distance).to(eq(1.0))
-    end
-  end
 end

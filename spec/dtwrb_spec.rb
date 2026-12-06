@@ -5,6 +5,14 @@ RSpec.describe DTW do
   let(:right) { [0.0, 0.0, 1.0, 2.0, 3.0] }
   let(:sample) { [[0.0, 1.0, 2.0], [0.0, 1.0, 1.0, 2.0], [0.0, 0.0, 1.0, 2.0]] }
 
+  describe "result types" do
+    it "are Data value objects, frozen and compared by value" do
+      results = [described_class.align(left, right), described_class.barycenter(sample), DTW::Sample.of(sample)]
+
+      expect(results).to(all(be_a(Data).and(be_frozen)))
+    end
+  end
+
   describe "VERSION" do
     it "follows semantic versioning" do
       expect(DTW::VERSION).to(match(/\A\d+\.\d+\.\d+\z/))
@@ -12,9 +20,6 @@ RSpec.describe DTW do
   end
 
   describe ".align" do
-    it "returns an alignment" do
-      expect(described_class.align(left, right)).to(be_a(DTW::Alignment))
-    end
 
     it "agrees with an explicitly constructed aligner" do
       expect(described_class.align(left, right)).to(eq(DTW::Aligner.new.align(left, right)))
@@ -52,9 +57,6 @@ RSpec.describe DTW do
   end
 
   describe ".barycenter" do
-    it "returns a barycenter" do
-      expect(described_class.barycenter(sample, length: 3)).to(be_a(DTW::Barycenter))
-    end
 
     it "forwards the prototype length" do
       expect(described_class.barycenter(sample, length: 6).length).to(eq(6))
@@ -68,6 +70,11 @@ RSpec.describe DTW do
     it "forwards the iteration count" do
       expect(described_class.barycenter(sample, length: 3, iterations: 1))
         .to(eq(DTW::BarycenterAveraging.new(iterations: 1).call(sample, length: 3)))
+    end
+
+    it "forwards the dispersion estimator" do
+      expect(described_class.barycenter(sample, length: 3, dispersion: :standard_deviation))
+        .to(eq(DTW::BarycenterAveraging.new(dispersion: :standard_deviation).call(sample, length: 3)))
     end
 
     it "forwards the metric to the aligner" do

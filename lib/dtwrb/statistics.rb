@@ -6,6 +6,16 @@ module DTW
     # statistic a consistent estimator of sigma for normally distributed data.
     NORMAL_CONSISTENCY_SCALE = 1.4826
 
+    MEDIAN_ABSOLUTE_DEVIATION_NOTICE = "DTW::Statistics.median_absolute_deviation is deprecated: it returns 1.4826 * MAD, " \
+      "the same value as DTW::Statistics.robust_sigma; the raw MAD is robust_sigma / 1.4826"
+
+    DEPRECATED_ESTIMATORS = {
+      median_absolute_deviation: "estimator :median_absolute_deviation is deprecated, use :robust_sigma (same value)",
+      mad: "estimator :mad is deprecated, use :robust_sigma (same value)"
+    }.freeze
+
+    private_constant :MEDIAN_ABSOLUTE_DEVIATION_NOTICE, :DEPRECATED_ESTIMATORS
+
     module_function
 
     def median(values)
@@ -22,11 +32,16 @@ module DTW
       values.sum(0.0) / values.length
     end
 
-    def median_absolute_deviation(values)
+    def robust_sigma(values)
       return 0.0 if values.length < 2
 
       center = median(values)
       NORMAL_CONSISTENCY_SCALE * median(values.map { |value| (value - center).abs })
+    end
+
+    def median_absolute_deviation(values)
+      warn(MEDIAN_ABSOLUTE_DEVIATION_NOTICE, category: :deprecated, uplevel: 1) if Warning[:deprecated]
+      robust_sigma(values)
     end
 
     def standard_deviation(values)
@@ -39,11 +54,16 @@ module DTW
     ESTIMATORS = {
       median: method(:median),
       mean: method(:mean),
-      median_absolute_deviation: method(:median_absolute_deviation),
-      mad: method(:median_absolute_deviation),
+      robust_sigma: method(:robust_sigma),
+      median_absolute_deviation: method(:robust_sigma),
+      mad: method(:robust_sigma),
       standard_deviation: method(:standard_deviation)
     }.freeze
 
-    def resolve(estimator) = Resolver.call(estimator, ESTIMATORS, "estimator")
+    def resolve(estimator)
+      notice = DEPRECATED_ESTIMATORS[estimator]
+      warn(notice, category: :deprecated) if notice && Warning[:deprecated]
+      Resolver.call(estimator, ESTIMATORS, "estimator")
+    end
   end
 end

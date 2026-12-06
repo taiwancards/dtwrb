@@ -7,6 +7,7 @@ module DTW
     def call(frames, length)
       raise ArgumentError, "resample length must be positive, got #{length}" unless length.positive?
       return [] if frames.empty?
+      return Sequence.scalarize(call(Sequence.vectorize(frames), length)) if Sequence.scalar?(frames)
       return Array.new(length) { frames.first.map(&:to_f) } if frames.length == 1 || length == 1
 
       last = frames.length - 1

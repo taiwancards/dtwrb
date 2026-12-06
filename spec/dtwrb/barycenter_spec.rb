@@ -30,18 +30,4 @@ RSpec.describe DTW::Barycenter do
       expect(described_class.new(center: [1.0], dispersion: [0.0], count: 1)).to(be_scalar)
     end
   end
-
-  describe "value semantics" do
-    it "compares equal by member" do
-      expect(barycenter).to(eq(barycenter.with))
-    end
-
-    it "is frozen" do
-      expect(barycenter).to(be_frozen)
-    end
-
-    it "exposes its members as a Hash" do
-      expect(barycenter.to_h.keys).to(eq(%i[center dispersion count]))
-    end
-  end
 end

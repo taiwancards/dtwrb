@@ -16,10 +16,10 @@ module DTW
       return Alignment::UNDEFINED if frames_a.empty? || frames_b.empty?
 
       grid = accumulate(frames_a, frames_b)
-      Alignment.new(
-        path: backtrack(grid, frames_a.length, frames_b.length),
-        cost: grid[frames_a.length][frames_b.length]
-      )
+      cost = grid[frames_a.length][frames_b.length]
+      return Alignment::UNDEFINED unless cost.finite?
+
+      Alignment.new(path: backtrack(grid, frames_a.length, frames_b.length), cost: cost)
     end
 
     def distance(sequence_a, sequence_b) = align(sequence_a, sequence_b).distance
@@ -65,7 +65,7 @@ module DTW
           [[1, first].max, [columns, last].min]
         end
       else
-        radius = @band.radius(rows, columns)
+        radius = [@band.radius(rows, columns), (rows - columns).abs].max
         Array.new(rows + 1) { |row| [[1, row - radius].max, [columns, row + radius].min] }
       end
     end
