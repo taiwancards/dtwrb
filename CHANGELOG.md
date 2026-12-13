@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.2.1 — 2026-12-13
+
+- Ties between equal-cost predecessors follow dtw-python and the R dtw package: the diagonal step
+  first, then the step from `(i, j − 1)`, then the step from `(i − 1, j)`, compared on the sums
+  `D(predecessor) + d(a_i, b_j)`. 1.2.0 preferred `(i − 1, j)` over `(i, j − 1)` and compared bare
+  predecessors, so ties that rounding had split by one unit in the last place were broken the other
+  way. The cost is unchanged; the path, and with it `steps` and `distance`, can change. Over all
+  13,689 unconstrained pairs of integer sequences of lengths 2–4 with values 0–2, the path changes
+  for 292 and `distance` for 52: on `[0, 2, 0]` and `[0, 1, 0, 2]` it is `0.75`, was `0.6`. DBA
+  prototypes and medoids built on such alignments can change with it.
+- `DTW::Bands::Slanted` computes its bounds in exact integer arithmetic. Where the diagonal of the
+  rectangle crosses a whole column, floating-point rounding excluded the cell exactly one radius
+  away, so the band was narrower than documented. At ratios 0, 0.05, 0.1 and 0.25 this affects
+  3,771 of the 3,455,284 rows of all grids with `2 ≤ n, m ≤ 120`. On one 8 × 30 pair the cost
+  drops from 37 to 36.
+- The forward pass records each step as it fills the cost matrix, which adds one `(n + 1) × (m + 1)`
+  array. Under YJIT a 12 × 13 alignment of 13-dimensional frames at the default band takes 22.3 µs
+  (21.5 µs in 1.2.0) and an unconstrained 200 × 180 scalar alignment 2.26 ms (1.87 ms).
+- Cost, normalized distance and path are tested against dtw-python 1.9.0 on 1,996 reference
+  alignments, the alignment against exhaustive search over every admissible path for all band
+  kinds and multivariate frames, and one DBA pass against a hand-computed and an independently
+  computed barycenter.
+- README rewritten for reference use: components with their primary sources (adds Itakura 1975 and
+  Wu & Keogh 2022), the tie rule and what it means for `distance`, verification and how to
+  reproduce it, a speed comparison with dtw-python and dtaidistance (`benchmark/`), and limitations.
+- `CITATION.cff` lists the cited works.
+
 ## 1.2.0 — 2026-12-06
 
 - `DTW::Statistics.robust_sigma` and the estimator key `:robust_sigma`: 1.4826 × MAD, a robust

@@ -26,5 +26,88 @@ keywords:
   - robust statistics
   - Ruby
 license: MIT
-version: 1.2.0
-date-released: "2026-12-06"
+version: 1.2.1
+date-released: "2026-12-13"
+references:
+  - type: article
+    title: "Dynamic programming algorithm optimization for spoken word recognition"
+    authors:
+      - family-names: Sakoe
+        given-names: Hiroaki
+      - family-names: Chiba
+        given-names: Seibi
+    journal: "IEEE Transactions on Acoustics, Speech, and Signal Processing"
+    volume: 26
+    issue: 1
+    start: 43
+    end: 49
+    year: 1978
+    doi: 10.1109/TASSP.1978.1163055
+  - type: article
+    title: "A global averaging method for dynamic time warping, with applications to clustering"
+    authors:
+      - family-names: Petitjean
+        given-names: François
+      - family-names: Ketterlin
+        given-names: Alain
+      - family-names: Gançarski
+        given-names: Pierre
+    journal: "Pattern Recognition"
+    volume: 44
+    issue: 3
+    start: 678
+    end: 693
+    year: 2011
+    doi: 10.1016/j.patcog.2010.09.013
+  - type: article
+    title: "Computing and visualizing dynamic time warping alignments in R: The dtw package"
+    authors:
+      - family-names: Giorgino
+        given-names: Toni
+    journal: "Journal of Statistical Software"
+    volume: 31
+    issue: 7
+    start: 1
+    end: 24
+    year: 2009
+    doi: 10.18637/jss.v031.i07
+  - type: article
+    title: "Alternatives to the median absolute deviation"
+    authors:
+      - family-names: Rousseeuw
+        given-names: Peter J.
+      - family-names: Croux
+        given-names: Christophe
+    journal: "Journal of the American Statistical Association"
+    volume: 88
+    issue: 424
+    start: 1273
+    end: 1283
+    year: 1993
+    doi: 10.1080/01621459.1993.10476408
+  - type: article
+    title: "Minimum prediction residual principle applied to speech recognition"
+    authors:
+      - family-names: Itakura
+        given-names: Fumitada
+    journal: "IEEE Transactions on Acoustics, Speech, and Signal Processing"
+    volume: 23
+    issue: 1
+    start: 67
+    end: 72
+    year: 1975
+    doi: 10.1109/TASSP.1975.1162641
+  - type: article
+    title: "FastDTW is approximate and generally slower than the algorithm it approximates"
+    authors:
+      - family-names: Wu
+        given-names: Renjie
+      - family-names: Keogh
+        given-names: Eamonn J.
+    journal: "IEEE Transactions on Knowledge and Data Engineering"
+    volume: 34
+    issue: 8
+    start: 3779
+    end: 3785
+    year: 2022
+    doi: 10.1109/TKDE.2020.3033752

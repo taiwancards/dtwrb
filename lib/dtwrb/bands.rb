@@ -38,16 +38,17 @@ module DTW
       def bounds(row, rows, columns)
         return [1, columns] if rows < 2 || columns < 2
 
-        width = radius(rows, columns)
-        center = 1.0 + ((row - 1) * (columns - 1).fdiv(rows - 1))
-        [(center - width).ceil, (center + width).floor]
+        span = rows - 1
+        offset = (row - 1) * (columns - 1)
+        reach = radius(rows, columns) * span
+        [1 + (offset - reach).ceildiv(span), 1 + (offset + reach).div(span)]
       end
 
       # Half a step of the diagonal, below which consecutive rows no longer overlap.
       def reachable(rows, columns)
         return 1 if rows < 2 || columns < 2
 
-        [((columns - 1).fdiv(rows - 1) / 2).ceil, 1].max
+        [(columns - 1).ceildiv(2 * (rows - 1)), 1].max
       end
     end
 

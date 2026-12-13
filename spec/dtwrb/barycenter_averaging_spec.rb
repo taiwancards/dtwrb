@@ -48,11 +48,49 @@ RSpec.describe DTW::BarycenterAveraging do
       expect(averaging.call(warped_copies, length: 5).center).to(eq(prototype))
     end
 
-    it "reports larger dispersion for a more scattered sample" do
+    it "reports the dispersion of the values associated with each frame" do
       tight = averaging.call(constant_sequences([9.0, 10.0, 11.0]), length: 4)
       scattered = averaging.call(constant_sequences([0.0, 10.0, 20.0]), length: 4)
 
-      expect(scattered.dispersion.max).to(be > tight.dispersion.max)
+      expect(tight.dispersion).to(all(be_within(1e-12).of(1.4826)))
+      expect(scattered.dispersion).to(all(be_within(1e-12).of(14.826)))
+    end
+  end
+
+  describe "one refinement pass" do
+    let(:pair) { [[0.0, 1.0, 3.0], [0.0, 2.0, 2.0, 4.0]] }
+
+    def one_pass(aggregator) = described_class.new(aggregator: aggregator, iterations: 1, tolerance: 0.0)
+
+    it "reproduces a hand-computed mean barycenter" do
+      result = one_pass(:mean).call(pair, length: 3)
+
+      expect(result.center).to(eq([0.0, 5.0 / 3, 3.5]))
+      expect(result.dispersion).to(eq([0.0, 0.0, 0.5 * 1.4826]))
+    end
+
+    it "reproduces a hand-computed median barycenter" do
+      expect(one_pass(:median).call(pair, length: 3).center).to(eq([0.0, 2.0, 3.5]))
+    end
+
+    it "agrees with an independent pass built on exhaustive alignment" do
+      random = Random.new(20261213)
+      admissible = Oracle.admissible({"kind" => "sakoe_chiba", "ratio" => DTW::Bands::DEFAULT_RATIO})
+
+      12.times do |index|
+        dimension = random.rand(1..3)
+        sequences = Array.new(random.rand(2..4)) do
+          Array.new(random.rand(2..6)) { Array.new(dimension) { random.rand(-2.0..2.0) } }
+        end
+
+        length = random.rand(2..5)
+        aggregator, aggregate = index.even? ? [:mean, Oracle.method(:mean)] : [:median, Oracle.method(:median)]
+        expected = Oracle.barycenter_step(sequences, length: length, aggregate: aggregate, admissible: admissible)
+        actual = one_pass(aggregator).call(sequences, length: length).center
+
+        expect(actual.map(&:length)).to(eq(expected.map(&:length)))
+        expect(actual.flatten.zip(expected.flatten).map { |left, right| (left - right).abs }.max).to(be <= 1e-12)
+      end
     end
   end
 
@@ -103,7 +141,7 @@ RSpec.describe DTW::BarycenterAveraging do
     it "is pulled towards a minority outlier under mean aggregation" do
       center = described_class.new(aggregator: :mean).call(contaminated, length: 4).center
 
-      expect(center.flatten.max).to(be > 10.0)
+      expect(center.flatten).to(all(be_within(1e-12).of(100.0 / 6)))
     end
 
     it "reports the robust sigma as the default dispersion" do

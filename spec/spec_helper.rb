@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
+require "json"
+
 require_relative "../lib/dtwrb"
+require_relative "support/oracle"
 
 RSpec.configure do |config|
   config.expect_with(:rspec) do |expectations|

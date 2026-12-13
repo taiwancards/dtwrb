@@ -99,22 +99,25 @@ RSpec.describe DTW::Aligner do
   end
 
   describe "band constraint" do
-    it "never yields a lower accumulated cost than the unconstrained optimum" do
-      10.times do
-        left = random_sequence(random.rand(5..25))
-        right = random_sequence(random.rand(5..25))
+    it "equals the exhaustive optimum over the paths inside the band" do
+      admissible = Oracle.admissible({"kind" => "sakoe_chiba", "ratio" => 0.0})
 
-        expect(described_class.new(band: 0.0).align(left, right).cost)
-          .to(be >= unconstrained.align(left, right).cost - 1e-12)
+      10.times do
+        left = random_sequence(random.rand(4..7), 2)
+        right = random_sequence(random.rand(4..7), 2)
+        expected = Oracle.optimum(left, right, local: Oracle::LOCAL.fetch(:euclidean), admissible: admissible)
+
+        expect(described_class.new(band: 0.0).align(left, right).cost).to(be_within(1e-12).of(expected[:cost]))
       end
     end
 
     it "forbids the shift required by an off-diagonal optimum" do
       left = [1.0, 2.0, 3.0, 0.0, 0.0, 0.0]
       right = [0.0, 0.0, 0.0, 1.0, 2.0, 3.0]
+      banded = described_class.new(band: 0.0).align(left, right)
 
-      expect(described_class.new(band: 0.0).align(left, right).cost)
-        .to(be > unconstrained.align(left, right).cost)
+      expect([banded.cost, banded.path]).to(eq([12.0, (0...6).map { |index| [index, index] }]))
+      expect(unconstrained.align(left, right).cost).to(eq(11.0))
     end
 
     it "coincides with the unconstrained optimum once the band spans the grid" do
@@ -138,35 +141,36 @@ RSpec.describe DTW::Aligner do
     end
   end
 
+  describe "ties between equal-cost predecessors" do
+    it "prefers the diagonal step" do
+      alignment = unconstrained.align([2.0, 2.0, 1.0], [0.0, 2.0])
+
+      expect([alignment.path, alignment.distance]).to(eq([[[0, 0], [1, 1], [2, 1]], 1.0]))
+    end
+
+    it "prefers advancing the second sequence alone over advancing the first alone" do
+      alignment = unconstrained.align([0.0, 1.0, 0.0], [1.0, 0.0, 1.0])
+
+      expect(alignment.path).to(eq([[0, 0], [1, 0], [2, 1], [2, 2]]))
+    end
+
+    it "divides the cost by the length of the path the rule selects" do
+      alignment = unconstrained.align([0.0, 2.0, 0.0], [0.0, 1.0, 0.0, 2.0])
+
+      expect([alignment.cost, alignment.steps, alignment.distance]).to(eq([3.0, 4, 0.75]))
+    end
+
+    it "compares the candidate sums, so predecessors one rounding apart still tie" do
+      left = [-1.75775, 0.251112, -0.682908]
+      right = [1.050057, 1.966179, 2.073659, -1.270991, 0.247401, 1.652312, 2.204654, -1.857631, 2.313471, 0.681988]
+
+      expect(DTW.align(left, right, metric: :manhattan, band: :unconstrained).path.last(3)).to(
+        eq([[1, 7], [1, 8], [2, 9]])
+      )
+    end
+  end
+
   describe "optimality" do
-    def monotone_paths(rows, columns, row = 0, column = 0)
-      return [[[row, column]]] if row == rows - 1 && column == columns - 1
-
-      steps = []
-      steps << [row + 1, column] if row + 1 < rows
-      steps << [row, column + 1] if column + 1 < columns
-      steps << [row + 1, column + 1] if row + 1 < rows && column + 1 < columns
-
-      steps.flat_map do |next_row, next_column|
-        monotone_paths(rows, columns, next_row, next_column).map { |tail| [[row, column]] + tail }
-      end
-    end
-
-    def exhaustive_cost(left, right)
-      monotone_paths(left.length, right.length)
-        .map { |path| path.sum { |row, column| (left[row] - right[column]).abs } }
-        .min
-    end
-
-    it "matches an exhaustive search over every monotone path" do
-      8.times do
-        left = Array.new(random.rand(2..5)) { random.rand(-3.0..3.0) }
-        right = Array.new(random.rand(2..5)) { random.rand(-3.0..3.0) }
-
-        expect(unconstrained.align(left, right).cost).to(be_within(1e-12).of(exhaustive_cost(left, right)))
-      end
-    end
-
     it "returns a path whose local distances sum to the accumulated cost" do
       left = random_sequence(9)
       right = random_sequence(14)
@@ -283,6 +287,19 @@ RSpec.describe DTW::Aligner do
 
     it "is immutable once constructed" do
       expect(aligner).to(be_frozen)
+    end
+
+    it "returns a frozen path" do
+      expect(aligner.align([1.0, 2.0], [1.0, 3.0]).path).to(be_frozen)
+    end
+
+    it "passes the lengths of the first and second sequence to a radius-only band" do
+      received = []
+      band = Class.new { define_method(:radius) { |rows, columns| (received << [rows, columns]) && 0 } }.new
+
+      described_class.new(band: band).align([1.0, 2.0, 3.0], [1.0, 2.0])
+
+      expect(received).to(eq([[3, 2]]))
     end
   end
 end

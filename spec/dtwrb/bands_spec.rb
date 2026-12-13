@@ -56,6 +56,34 @@ RSpec.describe DTW::Bands do
       expect(band.bounds(20, 40, 140)).to(eq([67, 70]))
     end
 
+    it "keeps the cell exactly one radius from a diagonal that crosses a whole column" do
+      expect(described_class.new(ratio: 0.0).bounds(8, 8, 30)).to(eq([27, 33]))
+    end
+
+    it "matches exact rational arithmetic on every row" do
+      mismatches = [0.0, 0.1, 0.25].flat_map do |ratio|
+        band = described_class.new(ratio: ratio)
+
+        (2..40).to_a.product((2..40).to_a).flat_map do |rows, columns|
+          width = band.radius(rows, columns)
+
+          (1..rows).filter_map do |row|
+            center = 1 + Rational((row - 1) * (columns - 1), rows - 1)
+            exact = [(center - width).ceil, (center + width).floor]
+            [ratio, rows, columns, row] unless band.bounds(row, rows, columns) == exact
+          end
+        end
+      end
+
+      expect(mismatches).to(eq([]))
+    end
+
+    it "rounds half a diagonal step upwards" do
+      expect([described_class.new(ratio: 0.0).radius(3, 9), described_class.new(ratio: 0.0).radius(3, 10)]).to(
+        eq([2, 3])
+      )
+    end
+
     it "reaches past the first column on the first row and past the last on the last row" do
       band = described_class.new(ratio: 0.0)
 

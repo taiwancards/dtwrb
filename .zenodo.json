@@ -1,0 +1,67 @@
+{
+  "title": "dtwrb: dynamic time warping and DTW barycenter averaging in pure Ruby",
+  "description": "<p>Dynamic time warping alignment of scalar and multivariate numeric sequences under Sakoe-Chiba, slanted or custom band constraints, with Euclidean, Manhattan, Chebyshev and cosine local distances. DTW barycenter averaging with median or mean aggregation, approximate medoid selection, linear resampling and robust dispersion estimation, in pure Ruby without runtime dependencies.</p><p>The code is MIT.</p>",
+  "upload_type": "software",
+  "license": "MIT",
+  "access_right": "open",
+  "version": "1.2.1",
+  "language": "eng",
+  "creators": [
+    {
+      "name": "Patin, Den",
+      "affiliation": "Independent researcher, Taipei, Taiwan",
+      "orcid": "0009-0009-6496-382X"
+    }
+  ],
+  "keywords": [
+    "dynamic time warping",
+    "DTW barycenter averaging",
+    "time series alignment",
+    "robust statistics",
+    "Ruby"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://rubygems.org/gems/dtwrb",
+      "relation": "isIdenticalTo",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "10.1109/TASSP.1978.1163055",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1016/j.patcog.2010.09.013",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.18637/jss.v031.i07",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1080/01621459.1993.10476408",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1109/TASSP.1975.1162641",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1109/TKDE.2020.3033752",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    }
+  ]
+}

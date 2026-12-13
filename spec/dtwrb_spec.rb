@@ -13,6 +13,71 @@ RSpec.describe DTW do
     end
   end
 
+  describe "forwarding of every option at once" do
+    let(:planar) do
+      [
+        [[3.0, 4.0], [1.0, 4.0], [0.0, 1.0], [2.0, 2.0], [3.0, 0.0], [4.0, 1.0]],
+        [[1.0, 3.0], [0.0, 3.0], [4.0, 3.0], [2.0, 4.0], [2.0, 3.0], [2.0, 2.0]],
+        [[2.0, 4.0], [1.0, 3.0], [3.0, 4.0], [0.0, 4.0]],
+        [[3.0, 1.0], [1.0, 0.0], [2.0, 0.0], [3.0, 2.0], [4.0, 0.0]],
+        [[1.0, 2.0], [4.0, 0.0], [4.0, 1.0]]
+      ]
+    end
+
+    let(:aligner) { DTW::Aligner.new(metric: :chebyshev, band: 0.0) }
+
+    it "reaches the aligner from .align" do
+      expect(described_class.align(planar[0], planar[1], metric: :chebyshev, band: 0.0))
+        .to(eq(aligner.align(planar[0], planar[1])))
+    end
+
+    it "reaches the aligner from .distance" do
+      expect(described_class.distance(planar[0], planar[1], metric: :chebyshev, band: 0.0))
+        .to(eq(aligner.distance(planar[0], planar[1])))
+    end
+
+    it "reaches the medoid from .medoid" do
+      expected = DTW::Medoid.new(aligner: aligner, sample_size: 3).call(planar)
+
+      expect(described_class.medoid(planar, metric: :chebyshev, band: 0.0, sample_size: 3)).to(be(expected))
+    end
+
+    it "reaches the averaging from .barycenter" do
+      expected = DTW::BarycenterAveraging.new(aligner: aligner, iterations: 1).call(planar, length: 4)
+
+      expect(described_class.barycenter(planar, length: 4, metric: :chebyshev, band: 0.0, iterations: 1)).to(
+        eq(expected)
+      )
+    end
+  end
+
+  describe "default band" do
+    let(:shifted) { [[1.0, 2.0, 3.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0, 2.0, 3.0]] }
+    let(:scattered) do
+      [
+        [2.0, 0.0, 2.0, 4.0, 1.0, 3.0, 0.0, 2.0],
+        [4.0, 0.0, 1.0, 1.0, 1.0],
+        [4.0, 2.0, 3.0, 4.0, 2.0, 0.0],
+        [3.0, 3.0, 0.0, 0.0, 3.0, 3.0]
+      ]
+    end
+
+    it "is the Sakoe-Chiba band at a ratio of 0.25 for .align and .distance" do
+      expect([described_class.align(*shifted).cost, described_class.distance(*shifted)]).to(eq([12.0, 2.0]))
+    end
+
+    it "is the Sakoe-Chiba band at a ratio of 0.25 for .medoid" do
+      expect(described_class.medoid(scattered)).to(be(scattered.first))
+    end
+
+    it "is the Sakoe-Chiba band at a ratio of 0.25 for .barycenter" do
+      expect(described_class.barycenter(scattered, length: 5))
+        .to(eq(DTW::BarycenterAveraging.new(aligner: DTW::Aligner.new(band: 0.25)).call(scattered, length: 5)))
+      expect(described_class.barycenter(scattered, length: 5))
+        .not_to(eq(DTW::BarycenterAveraging.new(aligner: DTW::Aligner.new(band: nil)).call(scattered, length: 5)))
+    end
+  end
+
   describe "VERSION" do
     it "follows semantic versioning" do
       expect(DTW::VERSION).to(match(/\A\d+\.\d+\.\d+\z/))
