@@ -11,6 +11,14 @@ authors:
     affiliation: Independent researcher
     city: Taipei
     country: TW
+doi: "10.5281/zenodo.25157570"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25157570"
+    description: Concept DOI, always resolving to the latest version
+  - type: doi
+    value: "10.5281/zenodo.25157571"
+    description: Version DOI for release 1.2.1
 repository-code: "https://github.com/taiwancards/dtwrb"
 repository-artifact: "https://rubygems.org/gems/dtwrb"
 abstract: >-

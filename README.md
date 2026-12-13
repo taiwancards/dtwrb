@@ -1,5 +1,7 @@
 # dtwrb · Ruby 的動態時間扭曲（DTW）函式庫
 
+[![DOI](https://zenodo.org/badge/1318584538.svg)](https://doi.org/10.5281/zenodo.25157570)
+
 **English** · [中文](#中文)
 
 ## English
